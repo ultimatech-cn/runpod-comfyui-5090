@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Output files
+output/
+*.png
+*.jpg
+*.jpeg
+*.log
+
+# Temporary files
+/tmp/
+*.tmp
+
+# Docker
+.dockerignore
+
+# Response files (may contain sensitive data)
+response.json
+
