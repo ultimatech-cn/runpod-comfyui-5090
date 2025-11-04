@@ -30,6 +30,7 @@ output/
 # Temporary files
 /tmp/
 *.tmp
+.specstory/
 
 # Docker
 .dockerignore

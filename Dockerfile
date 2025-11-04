@@ -24,19 +24,23 @@ RUN python -m venv $VENV_PATH
 ENV PATH="$VENV_PATH/bin:$PATH"
 RUN /venv/bin/python -m pip install --upgrade pip
 
-# --- 4. 安装 ComfyUI 和核心 Python 包 ---
-RUN /venv/bin/python -m pip install comfy-cli
-RUN comfy --skip-prompt install --nvidia --cuda-version 12.8
+# --- 4. 手动安装 ComfyUI ---
+RUN mkdir -p /root/comfy && \
+    cd /root/comfy && \
+    git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git ComfyUI
 
-# --- 关键修改：明确安装所有handler需要的依赖 ---
+# --- 5. 安装 ComfyUI 和 handler 所需的 Python 依赖 ---
+# 注意：基础镜像已包含 PyTorch 和 CUDA 12.8.1，无需重新安装
 RUN /venv/bin/python -m pip install \
     opencv-python \
     imageio-ffmpeg \
     runpod \
     requests \
-    websocket-client
+    websocket-client && \
+    cd $COMFYUI_PATH && \
+    /venv/bin/python -m pip install -r requirements.txt
 
-# --- 5. 创建所有模型目录 ---
+# --- 6. 创建所有模型目录 ---
 RUN mkdir -p \
     $COMFYUI_PATH/models/checkpoints/SDXL \
     $COMFYUI_PATH/models/checkpoints/Wan2.2 \
@@ -51,7 +55,7 @@ RUN mkdir -p \
     $COMFYUI_PATH/models/loras/SDXL \
     $COMFYUI_PATH/models/loras/Wan2.2
 
-# --- 6. 下载所有模型文件 ---
+# --- 7. 下载所有模型文件 ---
 # InsightFace AntelopeV2 models (zip file)
 RUN wget -O /tmp/buffalo_l.zip "https://huggingface.co/datasets/Gourieff/ReActor/resolve/main/models/buffalo_l.zip" && \
     unzip -q /tmp/buffalo_l.zip -d $COMFYUI_PATH/models/insightface/models/ && \
@@ -109,13 +113,52 @@ RUN wget -O $COMFYUI_PATH/models/loras/Wan2.2/wan_shoejob_footjob_14B_v10_e15.sa
 RUN wget -O $COMFYUI_PATH/models/loras/Wan2.2/zurimix-high-i2v.safetensors "https://huggingface.co/datasets/Robin9527/LoRA/resolve/main/Wan22/zurimix-high-i2v.safetensors"
 RUN wget -O $COMFYUI_PATH/models/loras/Wan2.2/zurimix-low-i2v.safetensors "https://huggingface.co/datasets/Robin9527/LoRA/resolve/main/Wan22/zurimix-low-i2v.safetensors"
 
-# --- 7. 安装所有自定义节点 ---
-RUN git clone https://github.com/Extraltodeus/ComfyUI-AutomaticCFG.git $COMFYUI_PATH/custom_nodes/ComfyUI-AutomaticCFG && \
-    git clone https://github.com/pamparamm/sd-perturbed-attention.git $COMFYUI_PATH/custom_nodes/sd-perturbed-attention && \
-    git clone https://github.com/shiimizu/ComfyUI-TiledDiffusion.git $COMFYUI_PATH/custom_nodes/ComfyUI-TiledDiffusion && \
-    git clone https://github.com/EllangoK/ComfyUI-post-processing-nodes.git $COMFYUI_PATH/custom_nodes/ComfyUI-post-processing-nodes
+# --- 8. 安装所有自定义节点 ---
+RUN cd $COMFYUI_PATH/custom_nodes && \
+    # Install ComfyUI-ReActor
+    rm -rf ComfyUI-ReActor && \
+    git clone --depth 1 https://github.com/Gourieff/ComfyUI-ReActor.git ComfyUI-ReActor && \
+    (cd ComfyUI-ReActor && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install rgthree-comfy
+    rm -rf rgthree-comfy && \
+    git clone --depth 1 https://github.com/rgthree/rgthree-comfy.git rgthree-comfy && \
+    (cd rgthree-comfy && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install ComfyUI-Manager
+    rm -rf ComfyUI-Manager && \
+    git clone --depth 1 https://github.com/Comfy-Org/ComfyUI-Manager.git ComfyUI-Manager && \
+    (cd ComfyUI-Manager && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install was-node-suite-comfyui
+    rm -rf was-node-suite-comfyui && \
+    git clone --depth 1 https://github.com/WASasquatch/was-node-suite-comfyui.git was-node-suite-comfyui && \
+    (cd was-node-suite-comfyui && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install ComfyUI-Crystools
+    rm -rf ComfyUI-Crystools && \
+    (git clone --depth 1 https://github.com/crystian/ComfyUI-Crystools.git ComfyUI-Crystools || \
+     (sleep 2 && git clone --depth 1 https://github.com/crystian/ComfyUI-Crystools.git ComfyUI-Crystools)) && \
+    (cd ComfyUI-Crystools && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install ComfyUI-KJNodes
+    rm -rf comfyui-kjnodes && \
+    git clone --depth 1 https://github.com/kijai/ComfyUI-KJNodes.git comfyui-kjnodes && \
+    (cd comfyui-kjnodes && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install ComfyUI-VideoHelperSuite
+    rm -rf comfyui-videohelpersuite && \
+    git clone --depth 1 https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git comfyui-videohelpersuite && \
+    (cd comfyui-videohelpersuite && [ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+    \
+    # Install PuLID_ComfyUI
+    rm -rf PuLID_ComfyUI && \
+    git clone --depth 1 https://github.com/cubiq/PuLID_ComfyUI.git PuLID_ComfyUI && \
+    (cd PuLID_ComfyUI && \
+     ([ ! -f requirements.txt ] || /venv/bin/python -m pip install --no-cache-dir -r requirements.txt || true) && \
+     /venv/bin/python -m pip install --no-cache-dir facexlib || true)
 
-# --- 8. 复制脚本并设置权限 ---
+# --- 9. 复制脚本并设置权限 ---
 # --- 关键修改：不再复制 workflow_api.json ---
 COPY src/start.sh /root/start.sh
 COPY src/rp_handler.py /root/rp_handler.py
@@ -123,5 +166,5 @@ COPY src/ComfyUI_API_Wrapper.py /root/ComfyUI_API_Wrapper.py
 
 RUN chmod +x /root/start.sh
 
-# --- 9. 定义容器启动命令 ---
+# --- 10. 定义容器启动命令 ---
 CMD ["/root/start.sh"]
